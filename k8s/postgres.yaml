@@ -1,0 +1,100 @@
+# ==========================================
+# PART 1: Storage Claim (PVC) PersistentVolumeClaim (PVC) – Preserves database data when pods restart.
+# ==========================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc              # Unique name referenced by the Deployment
+spec:
+  accessModes:
+    - ReadWriteOnce               # Mounted as read-write by a single Node at a time
+  resources:
+    requests:
+      storage: 1Gi                # Requests 1 Gigabyte of persistent storage
+---
+# ==========================================
+# PART 2: Postgres Pod Controller (Deployment) Runs and manages the PostgreSQL container.
+# ==========================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres                  # Name of the deployment
+spec:
+  replicas: 1                     # Only 1 Postgres instance (databases need state coordination)
+  selector:
+    matchLabels:
+      app: postgres               # Tells deployment which Pods belong to it
+  template:
+    metadata:
+      labels:
+        app: postgres             # Label given to the created Pod
+    spec:
+      containers:
+        - name: postgres          # Container name
+          image: postgres:16      # Docker image to pull from Docker Hub
+          ports:
+            - containerPort: 5432 # Port Postgres listens on inside the container
+          startupProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          env:                    # Environment variables required by PostgreSQL
+            - name: POSTGRES_DB
+              value: "ordersdb"   # Default database name
+
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: orderapi-secret
+                  key: POSTGRES_USER
+
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: orderapi-secret
+                  key: POSTGRES_PASSWORD
+
+          volumeMounts:
+            - mountPath: /var/lib/postgresql/data # Directory where Postgres stores files inside container
+              name: postgres-storage              # Matches volume name below
+      volumes:
+        - name: postgres-storage
+          persistentVolumeClaim:
+            claimName: postgres-pvc               # Attaches the PVC declared in Part 1
+---
+# ==========================================
+# PART 3: Internal Networking (Service) Creates an internal network address so orderapi can talk to postgres.
+# ==========================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres                  # Internal DNS name: 'postgres' resolves within the cluster
+spec:
+  selector:
+    app: postgres                 # Routes traffic to Pods labeled 'app: postgres'
+  ports:
+    - port: 5432                  # Port exposed internally on the cluster network
+      targetPort: 5432            # Port on the Postgres container receiving the traffic
+
+
+
+
+
+
+
+
+      

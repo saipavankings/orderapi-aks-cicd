@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: orderapi-limits
+  namespace: orderapi-dev
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: "100m"
+        memory: "128Mi"
+      default:
+        cpu: "500m"
+        memory: "256Mi"
+      max:
+        cpu: "1"
+        memory: "512Mi"

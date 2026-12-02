@@ -1,0 +1,89 @@
+# ==========================================
+# PART 1: Application Controller (Deployment)
+# ==========================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orderapi                  # Deployment name
+  labels:
+    app: orderapi              # For deployment also giving label as orderpai
+spec:
+  replicas: 2                     # Number of Pod instances (can scale to 2, 3, etc.)
+  selector:
+    matchLabels:
+      app: orderapi               # Selects pods labeled 'app: orderapi'
+  template:
+    metadata:
+      labels:
+        app: orderapi             # Label given to the Pods
+    spec:
+      containers:
+        - name: orderapi
+          image: saipavankumar068/orderapi:v2 
+          imagePullPolicy: Always                 # Always pull latest tag from Docker Hub
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          ports:
+            - containerPort: 8080                 # Port ASP.NET Core listens on
+            
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: orderapi-config
+                  key: ASPNETCORE_ENVIRONMENT
+            - name: ASPNETCORE_URLS
+              valueFrom:
+                configMapKeyRef:
+                  name: orderapi-config
+                  key: ASPNETCORE_URLS
+            - name: ConnectionStrings__OrdersDatabase
+              # Notice Host=postgres matches the Service name metadata.name in postgres.yaml!
+              valueFrom:
+                secretKeyRef:
+                  name: orderapi-secret
+                  key: ConnectionStrings__OrdersDatabase
+---
+# ==========================================
+# PART 2: External Networking (Service)
+# ==========================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: orderapi                  # Service name
+spec:
+  type: NodePort                  # Exposes service on a static port across cluster nodes
+  selector:
+    app: orderapi                 # Directs traffic to pods labeled 'app: orderapi'
+  ports:
+    - port: 8080                  # Port exposed by the Service internally
+      targetPort: 8080            # Port on the container (matches containerPort)
+      nodePort: 30080             # External port accessible on your node (range: 30000-32767)

@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: orderapi-quota
+  namespace: orderapi-dev
+spec:
+  hard:
+    requests.cpu: "500m"
+    requests.memory: "512Mi"
+    limits.cpu: "1"
+    limits.memory: "1Gi"
+    pods: "5"
+
+
+
+
+
+  #A ResourceQuota is a namespace-scoped object that caps the total
+  # resources all objects in that namespace can consume. 
+  #A LimitRange controls each individual container or pod.
+  #A ResourceQuota controls the namespace as a whole. #

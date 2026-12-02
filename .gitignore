@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+appsettings.Development.json
+.env
+
+# Real secrets stay local; commit only the *.example.yaml template
+k8s/orderapi_secret.yaml
+k8s/tls/
+*.key
+*.crt
+*.pfx

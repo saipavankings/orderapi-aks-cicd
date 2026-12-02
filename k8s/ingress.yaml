@@ -1,0 +1,38 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: orderapi-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - orderapi.test
+      secretName: orderapi-tls-secret
+  rules:
+  - host: orderapi.test
+    http:
+      paths:
+      - path: /api/orders
+        pathType: Prefix
+        backend:
+          service:
+            name: orderapi
+            port:
+              number: 8080
+      - path: /api/inventory
+        pathType: Prefix
+        backend:
+          service:
+            name: inventoryapi
+            port:
+              number: 8080
+              
+      - path: /health
+        pathType: Exact
+        backend:
+          service:
+            name: orderapi
+            port:
+              number: 8080
