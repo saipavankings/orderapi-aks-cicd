@@ -1,0 +1,47 @@
+name: CI - build and push to ACR
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  REGISTRY:${{ vars.ACR_NAME }}.azurecr.io
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0x
+      - run: dotnet build OrderApi.csproj -c Release
+      - run: dotnet build InventoryApi/InventoryApi.csproj -c Release
+
+  push-images:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{secrets.AZURE_CLIENT_ID}}
+          tenant-id: ${{secrets.AZURE_TENANT_ID}}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID}}
+      - run: az acr login --name ${{vars.ACR_NAME}}
+
+      - name: Build and push orderapi
+        run: |
+          docker build -t $REGISTRY/orderapi:${{github.sha}} -t $REGISTRY/inventoryapi:latest .
+          docker push --all-tags $REGISTRY/orderapi
+
+      - name: Build and push InventoryApi
+        run: |
+          docker build -t $REGISTRY/inventoryapi:${{github.sha}} -t $REGISTRY/inventoryapi:latest .
+          docker push --all-tags $REGISTRY/inventoryapi
+    
